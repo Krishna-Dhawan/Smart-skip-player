@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Skip Library</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+        .upload-box { border: 2px dashed #ccc; padding: 2rem; text-align: center; margin-bottom: 2rem; }
+        .video-list { list-style: none; padding: 0; }
+        .video-item { padding: 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
+        a { text-decoration: none; color: #007bff; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Lecture Library</h1>
+    
+    <div class="upload-box">
+        <h3>Upload New Lecture</h3>
+        <p>This will automatically generate Smart-Skip labels.</p>
+        <form action="/upload" method="post" enctype="multipart/form-data">
+            <input type="file" name="file" required>
+            <button type="submit">Upload & Process</button>
+        </form>
+    </div>
+
+    <h3>Available Videos</h3>
+    <ul class="video-list">
+        {% for video in videos %}
+        <li class="video-item">
+            <span>{{ video }}</span>
+            <a href="{{ url_for('player', filename=video) }}">Watch</a>
+        </li>
+        {% endfor %}
+    </ul>
+</body>
+</html>

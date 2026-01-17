@@ -1,0 +1,6 @@
+TCN/train_data
+TCN/models
+TCN/scripts/__pycache__
+Vid_player/__pycache__
+Vid_player/static/videos
+Vid_player/models

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Player - {{ filename }}</title>
+    <style>
+        body { background: #222; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        video { width: 80%; max-width: 1000px; background: black; }
+        .controls { margin-top: 15px; background: #333; padding: 15px; border-radius: 8px; width: 80%; max-width: 1000px; display: flex; align-items: center; gap: 20px; }
+        .status { margin-left: auto; font-family: monospace; }
+        .active-skip { color: #0f0; }
+        .inactive-skip { color: #888; }
+    </style>
+</head>
+<body>
+
+    <video id="vid" src="{{ url_for('static', filename='videos/' + filename) }}" controls></video>
+
+    <div class="controls">
+        <label>
+            Base Speed:
+            <select id="speedSelect">
+                <option value="1.0">1.0x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2.0">2.0x</option>
+            </select>
+        </label>
+
+        <label>
+            <input type="checkbox" id="smartSkipToggle" {% if not has_labels %}disabled{% endif %}>
+            Enable Smart-Skip
+        </label>
+
+        <div id="status" class="status">Load Status: Waiting...</div>
+    </div>
+
+    <script>
+        const video = document.getElementById('vid');
+        const speedSelect = document.getElementById('speedSelect');
+        const skipToggle = document.getElementById('smartSkipToggle');
+        const statusDiv = document.getElementById('status');
+
+        let labels = [];
+        let baseSpeed = 1.0;
+        let isSmartSkipOn = false;
+
+        // 1. Fetch Labels on Load
+        fetch("{{ url_for('static', filename='videos/' + filename.rsplit('.', 1)[0] + '.json') }}")
+            .then(response => {
+                if(response.ok) return response.json();
+                throw new Error("No labels found");
+            })
+            .then(data => {
+                labels = data;
+                statusDiv.innerText = "AI Labels Loaded";
+                statusDiv.classList.add('active-skip');
+            })
+            .catch(err => {
+                statusDiv.innerText = "No AI Data Available";
+                statusDiv.classList.add('inactive-skip');
+                skipToggle.disabled = true;
+            });
+
+        // 2. Handle User Inputs
+        speedSelect.addEventListener('change', (e) => {
+            baseSpeed = parseFloat(e.target.value);
+            if (!isSkippingNow()) {
+                video.playbackRate = baseSpeed;
+            }
+        });
+
+        skipToggle.addEventListener('change', (e) => {
+            isSmartSkipOn = e.target.checked;
+            if (!isSmartSkipOn) video.playbackRate = baseSpeed;
+        });
+
+        // 3. The Smart Loop
+        // We use requestAnimationFrame for smoother checks than 'timeupdate'
+        function checkTime() {
+            if (isSmartSkipOn && labels.length > 0 && !video.paused) {
+                const t = video.currentTime;
+                
+                // Find current segment (Simple linear search is fine for < 1000 segments)
+                // For production, use binary search or cached index
+                const segment = labels.find(seg => t >= seg.start && t < seg.end);
+
+                if (segment) {
+                    if (segment.label === 'pause') {
+                        // SKIP MODE: 4x the BASE speed
+                        const targetSpeed = baseSpeed * 4;
+                        if (video.playbackRate !== targetSpeed) {
+                            video.playbackRate = targetSpeed;
+                            statusDiv.innerText = `SKIPPING SILENCE (${targetSpeed}x)`;
+                        }
+                    } else {
+                        // NORMAL MODE
+                        if (video.playbackRate !== baseSpeed) {
+                            video.playbackRate = baseSpeed;
+                            statusDiv.innerText = "Speech Detected";
+                        }
+                    }
+                }
+            }
+            requestAnimationFrame(checkTime);
+        }
+
+        // Helper to know if we are currently in a high-speed state
+        function isSkippingNow() {
+            return video.playbackRate > baseSpeed;
+        }
+
+        // Start the loop
+        requestAnimationFrame(checkTime);
+
+    </script>
+</body>
+</html>
